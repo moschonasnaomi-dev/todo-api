@@ -60,6 +60,34 @@ app.post('/register', async (req, res) => {
 
 app.use('/todos', auth); // alleen toegang tot /todos endpoints met geldig token
 
+// Controleert e-mail en wachtwoord.
+// Geeft de gebruiker terug, of null als er iets niet klopt.
+async function checkLogin(email, password) {
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    return null;
+  }
+
+  const [rows] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
+  if (rows.length === 0) {
+    return null;
+  }
+
+  const user = rows[0];
+  const passwordIsCorrect = await bcrypt.compare(password, user.password_hash);
+  if (!passwordIsCorrect) {
+    return null;
+  }
+
+  return user;
+}
+
+// Maakt een nieuw token voor een gebruiker en bewaart het in de database.
+async function createToken(user) {
+  const token = crypto.randomBytes(32).toString('hex');
+  await db.query('UPDATE users SET token = ? WHERE id = ?', [token, user.id]);
+  return token;
+}
+
 
 // ... hier komen straks de endpoints ...
 app.get('/todos', async (req, res) => {
