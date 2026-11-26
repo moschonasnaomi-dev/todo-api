@@ -88,6 +88,19 @@ async function createToken(user) {
   return token;
 }
 
+// Login: het token zit in het JSON-antwoord
+app.post('/login', async (req, res) => {
+  const { email, password } = req.body ?? {};
+
+  const user = await checkLogin(email, password);
+  if (!user) {
+    return res.status(401).json({ error: 'E-mail of wachtwoord is fout' });
+  }
+
+  const token = await createToken(user);
+  res.json({ token: token });
+});
+
 
 // ... hier komen straks de endpoints ...
 app.get('/todos', async (req, res) => {
