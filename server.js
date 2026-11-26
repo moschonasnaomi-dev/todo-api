@@ -1,5 +1,7 @@
 import express from 'express';
 import mysql from 'mysql2/promise';
+import bcrypt from 'bcrypt';
+
 
 const app = express();
 app.use(express.json());              // body van requests als JSON inlezen
@@ -23,6 +25,37 @@ function auth(req, res, next) {
   }
   next();
 }
+
+app.post('/register', async (req, res) => {
+  const { email, password } = req.body ?? {};
+
+  // Vertrouw nooit zomaar wat de client stuurt
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    return res.status(400).json({ error: 'email en password zijn verplicht' });
+  }
+  if (!email.includes('@')) {
+    return res.status(400).json({ error: 'email is geen geldig e-mailadres' });
+  }
+  if (password.length < 8) {
+    return res.status(400).json({ error: 'password moet minstens 8 tekens lang zijn' });
+  }
+
+  // Bestaat er al een gebruiker met dit e-mailadres?
+  const [existingUsers] = await db.query('SELECT id FROM users WHERE email = ?', [email]);
+  if (existingUsers.length > 0) {
+    return res.status(409).json({ error: 'Dit e-mailadres is al geregistreerd' });
+  }
+
+  // Bewaar nooit het wachtwoord zelf, enkel de hash
+  const passwordHash = await bcrypt.hash(password, 10);
+  const [result] = await db.query(
+    'INSERT INTO users (email, password_hash) VALUES (?, ?)',
+    [email, passwordHash]
+  );
+
+  res.status(201).json({ id: result.insertId, email: email });
+});
+
 
 app.use('/todos', auth); // alleen toegang tot /todos endpoints met geldig token
 
